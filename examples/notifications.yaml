@@ -1,0 +1,64 @@
+# Optional example package. Replace sensor.insightarr_1_connection with the chosen manager.
+input_boolean:
+  insightarr_api_reported:
+    name: Insightarr API outage reported
+  insightarr_stale_reported:
+    name: Insightarr stale data reported
+  insightarr_service_reported:
+    name: Insightarr service outage reported
+
+automation:
+  - id: insightarr_availability_example
+    alias: Insightarr availability and recovery
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        seconds: "/30"
+    actions:
+      - repeat:
+          for_each:
+            - entity: sensor.insightarr_freshness
+              flag: input_boolean.insightarr_api_reported
+              problem: API read failed. Check connectivity and key access
+              bad: ["unavailable", "unknown"]
+              good: ["Fresh", "Partial", "Stale", "Missing"]
+            - entity: sensor.insightarr_freshness
+              flag: input_boolean.insightarr_stale_reported
+              problem: Monitoring data is stale
+              bad: ["Stale"]
+              good: ["Fresh"]
+            - entity: sensor.insightarr_1_connection
+              flag: input_boolean.insightarr_service_reported
+              problem: Service 1 is offline
+              bad: ["Offline"]
+              good: ["Online"]
+          sequence:
+            - variables:
+                reading: "{{ states(repeat.item.entity) }}"
+                age: >-
+                  {{ (as_timestamp(now()) - as_timestamp(states[repeat.item.entity].last_changed))
+                     if states[repeat.item.entity] is not none else 0 }}
+                flag: "{{ repeat.item.flag }}"
+            - choose:
+                - conditions: >-
+                    {{ reading in repeat.item.bad and age | float(0) >= 300 and is_state(flag, 'off') }}
+                  sequence:
+                    - action: persistent_notification.create
+                      data:
+                        title: Insightarr
+                        notification_id: "{{ flag.split('.')[1] }}"
+                        message: "{{ repeat.item.problem }} for at least 5 minutes."
+                    - action: input_boolean.turn_on
+                      target:
+                        entity_id: "{{ flag }}"
+                - conditions: >-
+                    {{ reading in repeat.item.good and age | float(0) >= 60 and is_state(flag, 'on') }}
+                  sequence:
+                    - action: persistent_notification.create
+                      data:
+                        title: Insightarr recovered
+                        notification_id: "{{ flag.split('.')[1] }}"
+                        message: "Recovered after a sustained interruption. Current state is {{ reading }}."
+                    - action: input_boolean.turn_off
+                      target:
+                        entity_id: "{{ flag }}"

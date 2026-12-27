@@ -1,0 +1,45 @@
+{
+  "title": "Insightarr",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Insightarr",
+        "description": "Use the final HTTPS address and a dedicated read-only key with status and services access.",
+        "data": {
+          "url": "Insightarr URL",
+          "api_key": "API key"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Replace the API key",
+        "description": "Use the final HTTPS address and a dedicated read-only key with status and services access.",
+        "data": {
+          "url": "Insightarr URL",
+          "api_key": "API key"
+        }
+      },
+      "reconfigure": {
+        "title": "Update Insightarr connection",
+        "description": "Use the final HTTPS address and a dedicated read-only key with status and services access.",
+        "data": {
+          "url": "Insightarr URL",
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter an HTTPS base URL without credentials, query or fragment.",
+      "invalid_auth": "Invalid or expired API key.",
+      "cannot_connect": "Cannot connect to Insightarr. Check the URL and network.",
+      "certificate": "Certificate verification failed. Check the trust chain and hostname.",
+      "unsupported": "This server does not provide the required Insightarr 0.8.2 API.",
+      "permissions": "The key needs status and services access."
+    },
+    "abort": {
+      "already_configured": "This installation is already configured.",
+      "wrong_installation": "This is a different Insightarr installation.",
+      "reauth_successful": "Authentication updated.",
+      "reconfigure_successful": "Connection updated."
+    }
+  }
+}

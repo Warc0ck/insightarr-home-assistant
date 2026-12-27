@@ -1,0 +1,319 @@
+{
+  "views": [
+    {
+      "title": "Insightarr",
+      "path": "insightarr",
+      "type": "sections",
+      "max_columns": 3,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Insightarr",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "sensor.insightarr_online",
+                  "name": "Online",
+                  "icon": "mdi:lan-connect"
+                },
+                {
+                  "entity": "sensor.insightarr_enabled",
+                  "name": "Enabled",
+                  "icon": "mdi:server-network"
+                },
+                {
+                  "entity": "sensor.insightarr_queue",
+                  "name": "Queue",
+                  "icon": "mdi:tray-full"
+                },
+                {
+                  "entity": "sensor.insightarr_queue_partial",
+                  "name": "Incomplete queue",
+                  "icon": "mdi:tray-alert"
+                },
+                {
+                  "entity": "sensor.insightarr_alerts",
+                  "name": "Active alerts",
+                  "icon": "mdi:bell-outline"
+                },
+                {
+                  "entity": "sensor.insightarr_incidents",
+                  "name": "Open incidents",
+                  "icon": "mdi:alert-circle-outline"
+                },
+                {
+                  "entity": "sensor.insightarr_rss",
+                  "name": "RSS",
+                  "icon": "mdi:rss"
+                },
+                {
+                  "entity": "sensor.insightarr_freshness",
+                  "name": "Data",
+                  "icon": "mdi:clock-check-outline"
+                },
+                {
+                  "entity": "sensor.insightarr_observed",
+                  "name": "Last observation"
+                },
+                {
+                  "entity": "sensor.insightarr_unacknowledged",
+                  "name": "Unacknowledged",
+                  "icon": "mdi:bell-alert-outline"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Latest open alert",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "sensor.insightarr_alert_type",
+                  "name": "Type",
+                  "icon": "mdi:alert-outline"
+                },
+                {
+                  "entity": "sensor.insightarr_acknowledged",
+                  "name": "Acknowledged",
+                  "icon": "mdi:check-circle-outline"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "System",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "sensor.insightarr_healthy",
+                  "name": "Workers healthy",
+                  "icon": "mdi:heart-pulse"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Sonarr 1",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "sensor.insightarr_1_connection",
+                  "name": "Connection",
+                  "icon": "mdi:lan-connect"
+                },
+                {
+                  "entity": "sensor.insightarr_1_health",
+                  "name": "Health",
+                  "icon": "mdi:heart-pulse"
+                },
+                {
+                  "entity": "sensor.insightarr_1_queue",
+                  "name": "Queue",
+                  "icon": "mdi:tray-full"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Sonarr 2",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "sensor.insightarr_2_connection",
+                  "name": "Connection",
+                  "icon": "mdi:lan-connect"
+                },
+                {
+                  "entity": "sensor.insightarr_2_health",
+                  "name": "Health",
+                  "icon": "mdi:heart-pulse"
+                },
+                {
+                  "entity": "sensor.insightarr_2_queue",
+                  "name": "Queue",
+                  "icon": "mdi:tray-full"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "qBittorrent 3",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "sensor.insightarr_3_connection",
+                  "name": "Connection",
+                  "icon": "mdi:lan-connect"
+                },
+                {
+                  "entity": "sensor.insightarr_3_download",
+                  "name": "Download",
+                  "icon": "mdi:download"
+                },
+                {
+                  "entity": "sensor.insightarr_3_upload",
+                  "name": "Upload",
+                  "icon": "mdi:upload"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Jellyfin 4",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "sensor.insightarr_4_connection",
+                  "name": "Connection",
+                  "icon": "mdi:lan-connect"
+                },
+                {
+                  "entity": "sensor.insightarr_4_playing",
+                  "name": "Playing",
+                  "icon": "mdi:play-circle"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Sonarr 1 \u00b7 RSS",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "sensor.insightarr_1_rss_mode",
+                  "name": "Mode"
+                },
+                {
+                  "entity": "sensor.insightarr_1_timer",
+                  "name": "Timer"
+                },
+                {
+                  "entity": "sensor.insightarr_1_next",
+                  "name": "Next start"
+                },
+                {
+                  "entity": "sensor.insightarr_1_simulation",
+                  "name": "Simulation"
+                },
+                {
+                  "entity": "sensor.insightarr_1_result",
+                  "name": "Last result",
+                  "icon": "mdi:list-status"
+                },
+                {
+                  "entity": "sensor.insightarr_1_duration",
+                  "name": "Duration",
+                  "icon": "mdi:timer-outline"
+                },
+                {
+                  "entity": "sensor.insightarr_1_fallback",
+                  "name": "Fallback due"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "entities",
+              "title": "Sonarr 2 \u00b7 RSS",
+              "show_header_toggle": false,
+              "entities": [
+                {
+                  "entity": "sensor.insightarr_2_rss_mode",
+                  "name": "Mode"
+                },
+                {
+                  "entity": "sensor.insightarr_2_timer",
+                  "name": "Timer"
+                },
+                {
+                  "entity": "sensor.insightarr_2_next",
+                  "name": "Next start"
+                },
+                {
+                  "entity": "sensor.insightarr_2_simulation",
+                  "name": "Simulation"
+                },
+                {
+                  "entity": "sensor.insightarr_2_result",
+                  "name": "Last result",
+                  "icon": "mdi:list-status"
+                },
+                {
+                  "entity": "sensor.insightarr_2_duration",
+                  "name": "Duration",
+                  "icon": "mdi:timer-outline"
+                },
+                {
+                  "entity": "sensor.insightarr_2_fallback",
+                  "name": "Fallback due"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "history-graph",
+              "title": "Transfer speeds \u00b7 3",
+              "hours_to_show": 8,
+              "entities": [
+                {
+                  "entity": "sensor.insightarr_3_download",
+                  "name": "Download"
+                },
+                {
+                  "entity": "sensor.insightarr_3_upload",
+                  "name": "Upload"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
