@@ -161,6 +161,206 @@ class InsightarrEditor extends HTMLElement {
   }
 }
 
+const speedUnits = ["B/s", "KiB/s", "MiB/s", "GiB/s"];
+const historySeconds = 8 * 3600;
+
+function speed(state) {
+  if (typeof state !== "string" || !state.trim()) return null;
+  const value = Number(state);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function scaleFor(peak) {
+  let index = 0;
+  while (index < speedUnits.length - 1 && peak >= 1024 ** (index + 1)) index++;
+  return { unit: speedUnits[index], divisor: 1024 ** index };
+}
+
+// Only the native entities card sees these copies. More-info and automations
+// still use the real entity ID and the original B/s state.
+function transferView(hass, rows) {
+  const states = {};
+  for (const { entity, name } of rows) {
+    if (name !== labels.download && name !== labels.upload) continue;
+    const source = hass.states[entity];
+    const value = speed(source.state);
+    if (value === null) continue;
+    const { unit, divisor } = scaleFor(value);
+    states[entity] = {
+      ...source, state: String(Number((value / divisor).toFixed(2))),
+      attributes: { ...source.attributes, unit_of_measurement: unit },
+    };
+  }
+  return { ...hass, states: Object.setPrototypeOf(states, hass.states) };
+}
+
+// Recorder returns state changes in seconds, including the state at the
+// left edge. Keep explicit gaps and clip that first state to the window.
+function recordedSpeeds(rows, history, end) {
+  const start = end - historySeconds;
+  let peak = 0;
+  const lines = [];
+  const missing = [];
+  for (const row of rows) {
+    const points = [];
+    for (const { s, lu } of history[row.entity] ?? []) {
+      if (typeof s !== "string" || !Number.isFinite(lu)) throw new Error();
+      if (lu > end) continue;
+      const time = Math.max(start, lu);
+      if (points.at(-1)?.time === time) points.pop();
+      points.push({ time, value: speed(s) });
+    }
+    if (!points.some(point => point.value !== null)) {
+      missing.push(row.name);
+      continue;
+    }
+    for (const point of points) peak = Math.max(peak, point.value ?? 0);
+    lines.push({ ...row, points });
+  }
+  return { start, end, lines, missing, peak, ...scaleFor(peak) };
+}
+
+function svgElement(tag, attributes) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  return element;
+}
+
+function historyPath(points, start, peak) {
+  let path = "", active = false;
+  for (const { time, value } of points) {
+    const x = (1000 * (time - start) / historySeconds).toFixed(3);
+    if (active) path += "H" + x;
+    if (value !== null) {
+      const y = (100 - 100 * value / (peak || 1)).toFixed(3);
+      path += (active ? "V" : "M" + x + " ") + y;
+    }
+    active = value !== null;
+  }
+  return active ? path + "H1000" : path;
+}
+
+function node(tag, text = "") {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  return element;
+}
+
+function drawHistory(card, data, hass) {
+  const { start, end, lines, peak, unit, divisor } = data;
+  const locale = hass.locale?.language;
+  const clockOptions = {
+    hour: "2-digit", minute: "2-digit",
+    timeZone: hass.locale?.time_zone === "server" ? hass.config?.time_zone : undefined,
+  };
+  const clock = new Intl.DateTimeFormat(locale, clockOptions);
+  const detailedClock = new Intl.DateTimeFormat(locale, { ...clockOptions, second: "2-digit" });
+  const time = seconds => clock.format(seconds * 1000);
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const small = new Intl.NumberFormat(locale, { maximumSignificantDigits: 2 });
+  const format = bytes => (bytes && bytes / divisor < 0.01 ? small : number).format(bytes / divisor);
+  const style = node("style", `
+    .history { padding: 0 16px 16px; font-variant-numeric: tabular-nums; }
+    .chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; margin-block: 16px 10px; }
+    .ticks { display: flex; flex-direction: column; justify-content: space-between;
+      color: var(--secondary-text-color); font-size: .85em; line-height: 1; text-align: end; margin-block: -.5em; }
+    .plot { position: relative; cursor: crosshair; }
+    .marker { position: absolute; width: 7px; height: 7px; transform: translate(-50%, -50%); border-radius: 50%; }
+    .plot svg { width: 100%; height: 140px; display: block; overflow: visible; }
+    .axis, .legend { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .axis { color: var(--secondary-text-color); font-size: .9em; }
+    .legend { margin-top: 12px; }
+    .legend span { border-top: 3px solid; padding-block: 6px; }
+    .history input { width: 100%; margin: 0; min-height: 32px; accent-color: var(--primary-color); }
+    .history a { color: var(--primary-color); }
+  `);
+  const body = node("div");
+  body.className = "history";
+  const top = node("div");
+  top.className = "axis";
+  const link = node("a", "History ↗");
+  const params = new URLSearchParams({ entity_id: lines.map(row => row.entity).join(","),
+    back: "1", start_date: new Date(start * 1000).toISOString() });
+  link.href = "/history?" + params;
+  top.append(node("span", "Peak " + format(peak) + " " + unit), link);
+  const chart = node("div");
+  chart.className = "chart";
+  const ticks = node("div");
+  ticks.className = "ticks";
+  if (peak) ticks.append(node("span", format(peak)), node("span", format(peak / 2)));
+  else ticks.append(node("span"));
+  ticks.append(node("span", "0"));
+  const plot = node("div");
+  plot.className = "plot";
+  const svg = svgElement("svg", { viewBox: "0 0 1000 100", preserveAspectRatio: "none", "aria-hidden": "true" });
+  const stroke = { "vector-effect": "non-scaling-stroke", fill: "none" };
+  svg.append(svgElement("path", { ...stroke, d: "M0 0H1000 M0 50H1000 M0 100H1000", stroke: "var(--divider-color)" }));
+  const legend = node("div");
+  legend.className = "legend";
+  const markers = [];
+  const values = lines.map(({ name, points }) => {
+    const upload = name === labels.upload;
+    const color = upload ? "var(--warning-color, #e58900)" : "var(--primary-color, #0288d1)";
+    svg.append(svgElement("path", { ...stroke, d: historyPath(points, start, peak),
+      stroke: color, "stroke-width": 2, "stroke-dasharray": upload ? "6 3" : "none" }));
+    const marker = node("span");
+    marker.className = "marker";
+    marker.style.background = color;
+    markers.push(marker);
+    const item = node("span");
+    item.style.borderColor = color;
+    item.style.borderTopStyle = upload ? "dashed" : "solid";
+    legend.append(item);
+    return item;
+  });
+  const cursor = svgElement("path", { ...stroke, stroke: "currentColor", opacity: .6 });
+  svg.append(cursor);
+  plot.append(svg, ...markers);
+  chart.append(ticks, plot);
+  const axis = node("div");
+  axis.className = "axis";
+  const timestamp = node("strong");
+  axis.append(node("span", time(start)), timestamp, node("span", time(end)));
+  const slider = node("input");
+  slider.type = "range";
+  slider.min = "0";
+  slider.max = String(historySeconds);
+  slider.step = "1";
+  const previous = card.querySelector("input");
+  const focused = card.getRootNode().activeElement;
+  const selected = Number(previous?.dataset.at);
+  slider.value = selected >= start && selected <= end ? String(Math.round(selected - start)) : slider.max;
+  slider.setAttribute("aria-label", "Transfer history time");
+  function inspect() {
+    const offset = Number(slider.value);
+    const at = start + offset;
+    cursor.setAttribute("d", "M" + (1000 * offset / historySeconds) + " 0V100");
+    slider.dataset.at = offset === historySeconds ? "" : String(at);
+    timestamp.textContent = detailedClock.format(at * 1000);
+    lines.forEach(({ name, points }, index) => {
+      const current = points.findLast(point => point.time <= at)?.value;
+      const marker = markers[index];
+      marker.hidden = current == null;
+      marker.style.left = 100 * offset / historySeconds + "%";
+      marker.style.top = 100 - 100 * (current ?? 0) / (peak || 1) + "%";
+      values[index].textContent = name + " " + (current == null ? "—" : format(current) + " " + unit);
+    });
+    slider.setAttribute("aria-valuetext", [timestamp.textContent, ...values.map(item => item.textContent)].join(", "));
+  }
+  slider.addEventListener("input", inspect);
+  plot.addEventListener("pointerdown", event => {
+    const rect = plot.getBoundingClientRect();
+    slider.value = String(Math.round(historySeconds * (event.clientX - rect.left) / rect.width));
+    inspect();
+  });
+  inspect();
+  body.append(top, chart, axis, slider, legend);
+  if (data.missing.length) body.append(node("p", data.missing.join(", ") + " · No samples in the last 8 hours."));
+  card.replaceChildren(style, body);
+  if (previous && focused === previous) slider.focus({ preventScroll: true });
+  else if (focused?.tagName === "A") link.focus({ preventScroll: true });
+}
+
 class InsightarrCard extends HTMLElement {
   static getStubConfig(hass) {
     const choices = devices(hass, this.fields);
@@ -194,7 +394,7 @@ class InsightarrCard extends HTMLElement {
     // Keep the native card and keyboard focus across ordinary state changes.
     const key = JSON.stringify([device?.id, device?.name, device?.rows, message, current]);
     if (key === this.key) {
-      if (this.child) this.child.hass = this.ha;
+      if (this.child && slug !== "history") this.updateNative(device);
       return;
     }
     this.reset();
@@ -216,7 +416,7 @@ class InsightarrCard extends HTMLElement {
   reset() {
     clearTimeout(this.timer);
     this.revision = (this.revision || 0) + 1;
-    this.key = this.series = this.child = this.deviceName = undefined;
+    this.key = this.child = this.deviceName = undefined;
     this.shadowRoot.replaceChildren();
   }
 
@@ -224,67 +424,54 @@ class InsightarrCard extends HTMLElement {
     // Ask only about the signed-in user's visible transfer sensors. A live
     // state, including a zero, says nothing about Recorder coverage.
     const now = Date.now();
-    let rows;
+    let data;
     try {
       const history = await this.ha.callWS({
         type: "history/history_during_period",
-        start_time: new Date(now - 8 * 3600000).toISOString(),
+        start_time: new Date(now - historySeconds * 1000).toISOString(),
         end_time: new Date(now).toISOString(),
         entity_ids: device.rows.map(row => row.entity),
         minimal_response: true, no_attributes: true,
       });
       if (!history || typeof history !== "object" || Array.isArray(history)) throw new Error();
-      rows = device.rows.filter(({ entity }) => (history[entity] ?? []).some(({ s }) => {
-        if (typeof s !== "string") throw new Error();
-        return s.trim() !== "" && Number.isFinite(Number(s));
-      }));
+      data = recordedSpeeds(device.rows, history, now / 1000);
     } catch {
       // A failed history request cannot establish that the series is empty.
-      rows = undefined;
+      data = undefined;
     }
     if (revision !== this.revision) return;
-    const series = JSON.stringify(rows ?? null);
-    if (series !== this.series) {
-      this.series = series;
+    if (!data?.lines.length) {
       this.child = undefined;
-      if (!rows) this.message("History unavailable. Check Home Assistant History and Recorder.");
-      else if (!rows.length) this.message("No samples in the last 8 hours. " + recorderHelp);
-      else {
-        const missing = device.rows.filter(row => !rows.includes(row)).map(row => row.name);
-        this.renderNative({ ...device, rows }, revision,
-          missing.length ? missing.join(", ") + " · No samples in the last 8 hours." : "");
+      this.message(data ? "No samples in the last 8 hours. " + recorderHelp
+        : "History unavailable. Check Home Assistant History and Recorder.");
+    } else {
+      if (!this.child) {
+        this.child = document.createElement("ha-card");
+        this.child.header = device.name + " · " + this.constructor.title;
+        this.shadowRoot.replaceChildren(this.child);
       }
+      drawHistory(this.child, data, this.ha);
     }
-    // Retry empty or incomplete history and drop stale series without querying
-    // on every Home Assistant state change.
-    if (this.isConnected) {
-      this.timer = setTimeout(() => this.checkHistory(device, revision),
-        rows?.length === device.rows.length ? 300000 : 60000);
-    }
+    if (this.isConnected) this.timer = setTimeout(() => this.checkHistory(device, revision), 60000);
   }
 
-  async renderNative(device, revision, note = "") {
-    const { title, slug } = this.constructor;
-    const series = this.series;
+  updateNative(device) {
+    this.child.hass = this.constructor.slug === "transfers" ? transferView(this.ha, device.rows) : this.ha;
+  }
+
+  async renderNative(device, revision) {
     const config = {
-      title: device.name + " · " + title,
-      entities: device.rows,
-      ...(slug === "history" ? { type: "history-graph", hours_to_show: 8 }
-        : { type: "entities", show_header_toggle: false }),
+      title: device.name + " · " + this.constructor.title,
+      entities: device.rows, type: "entities", show_header_toggle: false,
     };
     try {
       const helpers = await window.loadCardHelpers();
-      if (this.revision !== revision || this.series !== series) return;
+      if (this.revision !== revision) return;
       this.child = helpers.createCardElement(config);
-      this.child.hass = this.ha;
+      this.updateNative(device);
       this.shadowRoot.replaceChildren(this.child);
-      if (note) {
-        const status = document.createElement("p");
-        status.textContent = note;
-        this.shadowRoot.append(status);
-      }
     } catch {
-      if (this.revision === revision && this.series === series) {
+      if (this.revision === revision) {
         this.message("Could not load the dashboard card. Reload the page.");
       }
     }

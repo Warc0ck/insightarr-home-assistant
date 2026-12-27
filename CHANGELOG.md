@@ -2,6 +2,12 @@
 
 The Home Assistant integration follows its own version numbers. See the [installation and update guide](README.md) for compatibility and upgrade steps.
 
+## 0.9.3
+
+- Scale each qBittorrent speed independently on Transfers using B/s, KiB/s, MiB/s or GiB/s.
+- Plot both directions on one scale in Transfer history. Inspect a time by tapping the graph or moving the slider. Keep gaps distinct from zero.
+- Keep existing card selections, B/s sensor states, recorded history and automation thresholds.
+
 ## 0.9.2
 
 - Show shared attention first on Alerts. Distinguish acknowledged incidents, notification pauses and the acknowledgement of the latest open alert.

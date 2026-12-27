@@ -5,6 +5,15 @@ const registry = new Map();
 class Element {
   children = [];
   style = {};
+  dataset = {};
+  getRootNode() { return this; }
+  querySelector(tag) {
+    for (const child of this.children) {
+      if (child.tag === tag) return child;
+      const match = child.querySelector?.(tag);
+      if (match) return match;
+    }
+  }
   append(...nodes) { this.children.push(...nodes); }
   replaceChildren(...nodes) { this.children = nodes; }
   setAttribute(name, value) { this[name] = value; }
@@ -29,7 +38,8 @@ globalThis.window = {
   loadCardHelpers: async () => ({ createCardElement: config => ({ config }) }),
 };
 globalThis.document = {
-  createElement: tag => registry.has(tag) ? new (registry.get(tag))() : new Element(),
+  createElement: tag => registry.has(tag) ? new (registry.get(tag))() : Object.assign(new Element(), { tag }),
+  createElementNS: (_, tag) => document.createElement(tag),
 };
 await import("../custom_components/insightarr/insightarr-cards.js");
 const { customCards } = window;
@@ -164,17 +174,17 @@ async function historyCard(hass) {
 const message = card => card.shadowRoot.children[0].children[0].textContent;
 
 test("no numeric samples, failed requests and measured zero have distinct outcomes", async () => {
-  for (const response of [{}, { "sensor.download": [{ s: "unknown" }, { s: "unavailable" }, { s: "" }] }]) {
+  for (const response of [{}, { "sensor.download": [{ s: "unknown", lu: 1 }, { s: "unavailable", lu: 2 }, { s: "", lu: 3 }] }]) {
     const card = await historyCard(transferFixture(async () => response));
     assert.match(message(card), /No samples.*Recorder/);
     assert.equal(card.child, undefined);
   }
   const failed = await historyCard(transferFixture(async () => { throw new Error(); }));
   assert.match(message(failed), /History unavailable/);
-  const zero = await historyCard(transferFixture(async () => ({ "sensor.download": [{ s: "0" }] })));
-  assert.equal(zero.child.config.type, "history-graph");
-  assert.deepEqual(zero.child.config.entities.map(row => row.entity), ["sensor.download"]);
-  assert.match(zero.shadowRoot.children[1].textContent, /Upload.*No samples/);
+  const zero = await historyCard(transferFixture(async () => ({ "sensor.download": [{ s: "0", lu: 1 }] })));
+  assert.match(zero.child.querySelector("input")["aria-valuetext"], /Download 0 B\/s$/);
+  assert.match(zero.child.querySelector("a").href, /entity_id=sensor.download&/);
+  assert.match(zero.child.querySelector("p").textContent, /Upload.*No samples/);
 });
 
 test("history checks follow visibility and never use a stale response or a live fallback", async () => {
@@ -206,7 +216,7 @@ test("history checks follow visibility and never use a stale response or a live 
 
 test("detached cards stop history checks and recheck when reconnected", async () => {
   let calls = 0;
-  const hass = transferFixture(async () => ++calls === 1 ? {} : { "sensor.download": [{ s: "0" }] });
+  const hass = transferFixture(async () => ++calls === 1 ? {} : { "sensor.download": [{ s: "0", lu: 1 }] });
   const card = new History();
   card.isConnected = false;
   card.setConfig({ device_id: "client" });
@@ -265,4 +275,82 @@ test("attention and current scheduling lead without replacing legacy devices", a
     hass.entities = { ...entities, [primary]: {...entities[primary], hidden:true} };
     assert.equal(suggestion(hass, primary), null);
   }
+});
+
+test("live units follow each direction without changing the source or connection", async () => {
+  const hass = transferFixture();
+  const id = "sensor.online";
+  hass.entities[id] = { entity_id: id, device_id: "client", translation_key: "connection", platform: "insightarr" };
+  hass.states[id] = { state: "Online" };
+  const Transfers = registry.get("insightarr-transfers");
+  const card = new Transfers();
+  card.setConfig({ device_id: "client" });
+  for (const [raw, shown, unit] of [
+    ["0", "0", "B/s"], ["1023", "1023", "B/s"], ["1024", "1", "KiB/s"],
+    ["1048576", "1", "MiB/s"], ["13107200", "12.5", "MiB/s"],
+    ["1073741824", "1", "GiB/s"], ["2048", "2", "KiB/s"],
+    ["unknown", "unknown", "B/s"], ["unavailable", "unavailable", "B/s"],
+  ]) {
+    const attributes = Object.freeze({ unit_of_measurement: "B/s", friendly_name: "Speed" });
+    const states = Object.freeze({ ...hass.states, "sensor.download": Object.freeze({ state: raw, attributes }),
+      "sensor.upload": { state: "655360", attributes } });
+    card.hass = { ...hass, states };
+    await settle();
+    const view = card.child.hass.states;
+    assert.equal(view["sensor.download"].state, shown);
+    assert.equal(view["sensor.download"].attributes.unit_of_measurement, unit);
+    assert.equal(view["sensor.download"].attributes.friendly_name, "Speed");
+    assert.equal(view["sensor.upload"].state, "640");
+    assert.equal(view["sensor.upload"].attributes.unit_of_measurement, "KiB/s");
+    assert.equal(view[id], states[id]);
+    assert.equal(states["sensor.upload"].state, "655360");
+    assert.equal(states["sensor.download"].state, raw);
+  }
+});
+
+test("history shares the recorded peak, preserves gaps, and rescales on refresh", async () => {
+  let high = true;
+  const hass = transferFixture(async request => {
+    const start = Date.parse(request.start_time) / 1000;
+    return {
+      "sensor.download": [
+        { lu: start - 60, s: "1024" }, { lu: start + 3600, s: "0" },
+        { lu: start + 7200, s: "unavailable" }, { lu: start + 14400, s: "65536" },
+      ],
+      "sensor.upload": [{ lu: start, s: high ? "1048576" : "512" }],
+    };
+  });
+  hass.locale = { language: "en-US" };
+  const card = await historyCard(hass);
+  const slider = card.child.querySelector("input");
+  assert.match(slider["aria-valuetext"], /Download 0.06 MiB\/s, Upload 1 MiB\/s/);
+  const path = card.child.querySelector("svg").children[1].d;
+  assert.match(path, /H125\.000V100\.000H250\.000M500\.000/);
+  for (const [at, text] of [[0, "0.00098 MiB/s"], [4000, "0 MiB/s"], [9000, "—"]]) {
+    slider.value = String(at);
+    slider.input();
+    assert.ok(slider["aria-valuetext"].includes("Download " + text));
+  }
+  high = false;
+  await card.checkHistory({ name: "Client", rows: [
+    { entity: "sensor.download", name: "Download" }, { entity: "sensor.upload", name: "Upload" },
+  ] }, card.revision);
+  clearTimeout(card.timer);
+  const refreshed = card.child.querySelector("input");
+  assert.match(refreshed["aria-valuetext"], /Download —, Upload 0.5 KiB\/s/);
+  refreshed.value = refreshed.max;
+  refreshed.input();
+  assert.match(refreshed["aria-valuetext"], /Download 64 KiB\/s/);
+});
+
+test("a tiny reading stays nonzero on the GiB scale and missing times are rejected", async () => {
+  const hass = transferFixture(async () => ({
+    "sensor.download": [{ lu: 1, s: "1073741824" }],
+    "sensor.upload": [{ lu: 1, s: "1" }],
+  }));
+  hass.locale = { language: "en-US" };
+  const card = await historyCard(hass);
+  assert.match(card.child.querySelector("input")["aria-valuetext"], /Download 1 GiB\/s, Upload 0\.00000000093 GiB\/s/);
+  const broken = await historyCard(transferFixture(async () => ({ "sensor.download": [{ s: "42" }] })));
+  assert.match(message(broken), /History unavailable/);
 });

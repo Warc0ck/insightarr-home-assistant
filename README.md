@@ -38,7 +38,7 @@ Before migrating, updating, rotating a key or removing the integration, make a p
 
 ## Updating the integration
 
-Client **0.9.2** separates shared alert acknowledgement, current scheduling and 24-hour results. Update the server to Insightarr **0.9.3** for all new readings. The client keeps the existing sensor IDs, units, state meanings and device selections. Existing cards update when the new frontend module loads. See the [changelog](CHANGELOG.md).
+Client **0.9.3** adds automatic speed units to the two Insightarr transfer cards. No server update is required for this change. The detailed alert and scheduling readings introduced in client 0.9.2 still require server 0.9.3. The client keeps the existing sensor IDs, units, state meanings and device selections. Existing cards update when the new frontend module loads. See the [changelog](CHANGELOG.md).
 
 1. [Back up before changes](#back-up-before-changes). Keep your existing entry and key.
 2. For Marketplace, open **Settings → Marketplace → Installed → Insightarr** and choose **Update**. For a manual installation, stop Home Assistant and replace only the integration directory with the matching version.
@@ -87,6 +87,10 @@ The server shows service counts, queue size and completeness, alerts, open incid
 **No compatible device visible?** Choose **Cancel**. Check the service instance, [key permissions](#choose-a-key) and visibility of the required sensor for the signed-in user. For example, a basic key can show a qBittorrent Service card but lacks the live readings needed for Transfers. Home Assistant can leave **Save** enabled with no device. An empty card has no readings until you edit it and make a selection.
 
 **Device unavailable?** A visible but unavailable sensor allows you to prepare a card during an outage. The editor warns that readings may stay unavailable. Hidden or inaccessible primary sensors are excluded from new choices. Optional sensors can be omitted. An existing card keeps its device ID until you explicitly select a replacement. Restoring access can bring readings back without editing the card.
+
+**Transfers** chooses B/s, KiB/s, MiB/s or GiB/s separately for download and upload. Each step is 1,024 times the previous unit. **Transfer history** uses one scale for both lines, based on the fastest recorded speed in the last eight hours. A solid line shows download and a dashed line shows upload. Tap the plot or move the time slider to inspect both values. The chart refreshes once a minute. A dash means no reading at that time.
+
+These display units apply only to the two Insightarr cards. The sensors, automation thresholds, Recorder data, native **History** page and optional native YAML cards still use B/s.
 
 **Transfer history** uses the signed-in user's visible speed sensors. Allow time for Recorder to collect the first samples. A current speed in Transfers does not prove that history exists. **No samples** means no numeric readings were returned for the indicated series in the eight-hour window. Check Recorder exclusions. A recorded zero is valid data. **History unavailable** means the history request failed. Check History and Recorder, then retry. The card checks again automatically.
 
