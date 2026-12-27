@@ -2,8 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const registry = new Map();
-globalThis.HTMLElement = class {
-  attachShadow() { this.shadowRoot = { replaceChildren() {} }; }
+class Element {
+  children = [];
+  style = {};
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = nodes; }
+  setAttribute(name, value) { this[name] = value; }
+  addEventListener(name, callback) { this[name] = callback; }
+  dispatchEvent(event) { this.lastEvent = event; }
+}
+globalThis.Option = class {
+  constructor(text, value) { Object.assign(this, { text, value }); }
+};
+globalThis.HTMLElement = class extends Element {
+  isConnected = true;
+  attachShadow() { return this.shadowRoot = new Element(); }
 };
 globalThis.customElements = {
   define(name, ctor) {
@@ -15,7 +28,9 @@ globalThis.customElements = {
 globalThis.window = {
   loadCardHelpers: async () => ({ createCardElement: config => ({ config }) }),
 };
-globalThis.document = { createElement: () => ({ style: {}, append() {} }) };
+globalThis.document = {
+  createElement: tag => registry.has(tag) ? new (registry.get(tag))() : new Element(),
+};
 await import("../custom_components/insightarr/insightarr-cards.js");
 const { customCards } = window;
 
@@ -81,4 +96,131 @@ test("saved selection follows renames and never falls back to another service", 
   card.hass = hass;
   await Promise.resolve();
   assert.equal(card.child, undefined);
+});
+
+test("every empty picker identifies the required device and grant", () => {
+  const hints = [/Status summary/, /Status summary/, /Status summary/, /Service status/,
+    /Sonarr.*scheduling/, /qBittorrent.*live/, /qBittorrent.*live/, /Jellyfin.*live/];
+  customCards.forEach(({ type }, i) => {
+    const Card = registry.get(type);
+    const editor = Card.getConfigElement();
+    editor.hass = { entities: {}, states: {} };
+    editor.setConfig({});
+    assert.equal(editor.select.disabled, true);
+    assert.match(editor.help.textContent, hints[i]);
+    assert.equal(editor.lastEvent, undefined);
+  });
+});
+
+test("one choice is preselected only when creating a stub, never on a state change", () => {
+  const Service = registry.get("insightarr-service");
+  const hass = fixture();
+  assert.deepEqual(Service.getStubConfig(hass), {});
+  const editor = Service.getConfigElement();
+  editor.setConfig({ layout: "keep" });
+  editor.hass = hass;
+  assert.equal(editor.select.value, "");
+  assert.match(editor.help.textContent, /before saving/);
+  assert.match(editor.select.children[2].text, /sensor.second.*unavailable/);
+  assert.equal(editor.select.children[2].disabled, false);
+  editor.select.value = "b";
+  editor.select.change();
+  assert.match(editor.help.textContent, /You can save/);
+  const event = editor.lastEvent;
+  assert.deepEqual(event.detail.config, { layout: "keep", device_id: "b" });
+  delete hass.states["sensor.second"];
+  editor.hass = hass;
+  assert.deepEqual(Service.getStubConfig(hass), { device_id: "a" });
+  assert.equal(editor.select.value, "b");
+  assert.equal(editor.select.children[0].disabled, true);
+  assert.match(editor.help.textContent, /Selected device unavailable/);
+  hass.states["sensor.second"] = { state: "Online" };
+  editor.hass = hass;
+  assert.equal(editor.select.value, "b");
+  assert.equal(editor.help.textContent, "");
+  assert.equal(editor.lastEvent, event);
+});
+
+function transferFixture(callWS) {
+  const hass = { entities: {}, states: {}, callWS };
+  for (const key of ["download", "upload"]) {
+    const id = "sensor." + key;
+    hass.entities[id] = { entity_id: id, device_id: "client", translation_key: key, platform: "insightarr" };
+    hass.states[id] = { state: "0" };
+  }
+  return hass;
+}
+
+const History = registry.get("insightarr-history");
+const settle = () => new Promise(resolve => setImmediate(resolve));
+async function historyCard(hass) {
+  const card = new History();
+  card.setConfig({ device_id: "client" });
+  card.hass = hass;
+  await settle();
+  clearTimeout(card.timer);
+  return card;
+}
+const message = card => card.shadowRoot.children[0].children[0].textContent;
+
+test("no numeric samples, failed requests and measured zero have distinct outcomes", async () => {
+  for (const response of [{}, { "sensor.download": [{ s: "unknown" }, { s: "unavailable" }, { s: "" }] }]) {
+    const card = await historyCard(transferFixture(async () => response));
+    assert.match(message(card), /No samples.*Recorder/);
+    assert.equal(card.child, undefined);
+  }
+  const failed = await historyCard(transferFixture(async () => { throw new Error(); }));
+  assert.match(message(failed), /History unavailable/);
+  const zero = await historyCard(transferFixture(async () => ({ "sensor.download": [{ s: "0" }] })));
+  assert.equal(zero.child.config.type, "history-graph");
+  assert.deepEqual(zero.child.config.entities.map(row => row.entity), ["sensor.download"]);
+  assert.match(zero.shadowRoot.children[1].textContent, /Upload.*No samples/);
+});
+
+test("history checks follow visibility and never use a stale response or a live fallback", async () => {
+  const requests = [];
+  const hass = transferFixture(request => new Promise(resolve => requests.push({ request, resolve })));
+  const card = await historyCard(hass);
+  card.hass = hass;
+  assert.equal(requests.length, 1);
+  const { request } = requests[0];
+  assert.equal(request.type, "history/history_during_period");
+  assert.equal(request.no_attributes, true);
+  assert.equal(Date.parse(request.end_time) - Date.parse(request.start_time), 8 * 3600000);
+  assert.deepEqual(request.entity_ids, ["sensor.download", "sensor.upload"]);
+  delete hass.states["sensor.upload"];
+  card.hass = hass;
+  assert.deepEqual(requests[1].request.entity_ids, ["sensor.download"]);
+  requests[1].resolve({});
+  requests[0].resolve({ "sensor.download": [{ s: "5" }] });
+  await settle();
+  assert.match(message(card), /No samples/);
+  clearTimeout(card.timer);
+  const restricted = transferFixture(() => assert.fail("hidden primary sensor"));
+  restricted.entities["sensor.download"].hidden = true;
+  card.hass = restricted;
+  await settle();
+  assert.match(message(card), /Selected device unavailable/);
+  assert.equal(card.child, undefined);
+});
+
+test("detached cards stop history checks and recheck when reconnected", async () => {
+  let calls = 0;
+  const hass = transferFixture(async () => ++calls === 1 ? {} : { "sensor.download": [{ s: "0" }] });
+  const card = new History();
+  card.isConnected = false;
+  card.setConfig({ device_id: "client" });
+  card.hass = hass;
+  assert.equal(calls, 0);
+  for (const n of [1, 2]) {
+    card.isConnected = true;
+    card.connectedCallback();
+    await settle();
+    const child = card.child;
+    card.isConnected = false;
+    card.disconnectedCallback();
+    assert.equal(calls, n);
+    assert.equal(Boolean(child), n === 2);
+    assert.equal(card.shadowRoot.children.length, 0);
+  }
 });

@@ -96,16 +96,20 @@ def generate(devices, extended=True):
     for sid,kind in devices:
         if extended and kind=="qBittorrent":
             view["sections"].append({"type":"grid","cards":[{
-                "type":"history-graph","title":f"Transfer speeds · {sid}","hours_to_show":8,
+                "type":"history-graph","title":f"Transfer history · {sid} (8 h)","hours_to_show":8,
                 "entities":[{"entity":f"sensor.insightarr_{sid}_{key}","name":key.title()}
                             for key in ("download","upload")]}]})
     return "\n".join(rows)+"\n", json.dumps({"views":[view]},indent=2)+"\n"
 
 
 if __name__=="__main__":
-    parser=argparse.ArgumentParser(description=__doc__)
+    parser=argparse.ArgumentParser(
+        description="Generate dashboard.yaml and the alternative REST package insightarr.yaml in an empty directory.",
+        epilog="Use only dashboard.yaml with the integration. History graphs need Recorder samples. "
+               "The current speed alone does not establish a recorded value.",
+    )
     parser.add_argument("devices",nargs="+",help="ID:Kind, for example 1:Sonarr 2:Sonarr")
-    parser.add_argument("--basic",action="store_true",help="Omit live, health and scheduling endpoints")
+    parser.add_argument("--basic",action="store_true",help="Use the Home Assistant preset. Omit live, worker health and scheduling readings.")
     args=parser.parse_args()
     devices=[]
     for raw in args.devices:

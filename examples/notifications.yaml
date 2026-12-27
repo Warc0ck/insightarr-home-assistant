@@ -1,3 +1,4 @@
+# For the README example, save this package as alerts.yaml beside configuration.yaml.
 # Optional example package. Replace sensor.insightarr_1_connection with the chosen manager.
 input_boolean:
   insightarr_api_reported:
