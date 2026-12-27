@@ -3,6 +3,7 @@ import probatio
 
 from homeassistant.config_entries import ConfigFlow, SOURCE_REAUTH, SOURCE_RECONFIGURE
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from .api import DOMAIN, Client, Problem
 
@@ -45,6 +46,8 @@ class InsightarrFlow(ConfigFlow, domain=DOMAIN):
             step_id=step, errors=errors,
             data_schema=probatio.Schema({
                 probatio.Required("url", default=url): str,
-                probatio.Required(probatio.Secret("api_key")): str,
+                probatio.Required(probatio.Secret("api_key")): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
             }),
         )
