@@ -1,6 +1,7 @@
 {
   "domain": "insightarr",
   "name": "Insightarr",
+  "after_dependencies": ["frontend"],
   "codeowners": ["@Warc0ck"],
   "config_flow": true,
   "connectivity": ["network"],
@@ -9,5 +10,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/Warc0ck/insightarr-home-assistant/issues",
   "requirements": [],
-  "version": "0.8.3"
+  "version": "0.9.0"
 }

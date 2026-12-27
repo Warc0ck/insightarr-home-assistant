@@ -13,9 +13,11 @@ GitHub mirrors the integration from Gitea. Use the GitHub repository below for M
 3. In Insightarr, go to **Settings → API Access → Add API Key**. Select **Home Assistant** for status, services and alerts. Choose **Home Assistant Extended** to add live transfer speeds, active playback counts, worker health and scheduling. Select specific services or allow future services. Save and copy the key once.
 4. In Home Assistant, choose **Settings → Devices & services → Add integration → Insightarr**. Enter the final HTTPS base URL (including a base path if needed) and the key without the Bearer prefix. Check the discovered devices. Duplicate installations are rejected.
 
-## Updating from integration 0.8.2
+## Updating the integration
 
-Client **0.8.3** adds sensor icons. It works with Insightarr server **0.8.2**. Install the integration update under **Settings → Updates**, restart Home Assistant and reload the dashboard. Keep the existing entry and API key. Entity IDs, units and state values stay the same.
+Home Assistant integration **0.9.0** adds searchable dashboard cards and includes the sensor icons from **0.8.3**. It works with Insightarr server **0.8.2**. The integration has its own version numbers. A new feature increments the minor version and a fix increments the patch version. Marketplace may display a short commit ID for installations from the main branch.
+
+Open **Settings → Marketplace → Installed → Insightarr**, choose **Update**, restart Home Assistant and reload the dashboard. Keep your existing entry and API key. Entity IDs, units and state values stay the same.
 
 Icons follow the reported state. For example, an alert bell changes when the count rises above zero, and a checked database changes to a clock when readings become stale. The state text remains visible. If an entity still shows a manually selected icon, clear its icon override to use the integration default.
 
@@ -28,7 +30,28 @@ The server device shows service counts, queue size and completeness, active aler
 - A zero means a measured zero. A missing measurement is unknown. Unreachable or unauthorized readings become unavailable. A failed check can be fresh. A partial queue shows only known counts.
 - New authorized instances appear automatically. An excluded or disabled device can remain in the registry with unavailable entities. Renaming a service or replacing the key keeps its identity. A replacement service gets a different ID.
 
-## Optional dashboard and automation
+## Dashboard cards
+
+1. Open an editable dashboard, choose **Edit dashboard → Add card** and select **By card**.
+2. Type `Insightarr` in **Search cards**. Select a preview from the results. The **By entity** tab also suggests relevant cards when you select an Insightarr sensor.
+3. Check **Insightarr device**, choose the server or service instance you want and select **Save**. Repeat for other instances. Choose **Done** when finished.
+
+The integration loads the cards locally. No separate download, resource registration or YAML is needed. It never edits your dashboards automatically. If the cards are missing after a restart, reload the page or reopen the app and check that the integration is configured.
+
+| Search result | Readings |
+| --- | --- |
+| Insightarr Overview | Online and enabled services, queue completeness and freshness |
+| Insightarr Alerts | Alert counts, open incidents and the latest open alert |
+| Insightarr System | RSS health, worker status and last observation |
+| Insightarr Service | One service's connection, optional name, health and queue |
+| Insightarr RSS schedule | Mode, timer, planned and simulated starts, last result, duration and fallback |
+| Insightarr Transfers | qBittorrent download and upload speeds |
+| Insightarr Transfer history | Eight hours of speed history from Home Assistant Recorder |
+| Insightarr Playback | Active Jellyfin sessions and connection |
+
+Cards only use visible Insightarr sensors available to the signed-in user. Missing optional sensors are omitted. RSS schedule, transfers, transfer history and playback require the corresponding extended readings. If a selected device is removed, edit the card to choose a replacement. A card never silently switches to another instance.
+
+## Optional YAML dashboard and automation
 
 Start with the [Sections dashboard](examples/dashboard.yaml) for two Sonarr instances (1 and 2), qBittorrent (3) and Jellyfin (4). In an empty dashboard open the raw configuration editor and paste the file. JSON syntax is valid YAML. Adjust the entity IDs or omit cards that need missing permissions.
 
