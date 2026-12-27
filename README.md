@@ -4,6 +4,8 @@ Monitor an Insightarr installation from Home Assistant. This community integrati
 
 **Requirements** · Insightarr 0.8.2 with a trusted HTTPS endpoint, Home Assistant 2026.12.3 or later and a dedicated API key. Tested with Home Assistant 2026.12.3. You need an existing Insightarr installation. This repository contains the client only.
 
+GitHub mirrors the integration from Gitea. Use the GitHub repository below for Marketplace installation. You do not need a Gitea account.
+
 ## Install
 
 1. In Home Assistant, open **Settings → Marketplace → Add from link**. Connect GitHub if prompted. Enter `Warc0ck/insightarr-home-assistant`, choose the integration, install it and follow any restart prompt. This is a custom repository, not a catalog listing.
