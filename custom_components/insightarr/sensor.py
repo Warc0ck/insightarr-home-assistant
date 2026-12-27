@@ -21,6 +21,16 @@ SUMMARY = (
     ("observed", "Last observation", "updatedAt", "time"),
     ("healthy", "Workers healthy", "healthy", None),
     ("unacknowledged", "Unacknowledged alerts", "unacknowledged", None),
+    ("acknowledged_count", "Acknowledged incidents", "acknowledgedCount", None),
+    ("snoozed", "Snoozed incidents", "snoozed", None),
+    ("scheduler", "RSS scheduler", "schedulerHealth", None),
+    ("rss_confirmed", "RSS confirmed in 24 h", "confirmedPercent", "%"),
+    ("rss_due", "RSS due in 24 h", "due", None),
+    ("rss_completed", "RSS completed in 24 h", "completed", None),
+    ("rss_pending", "RSS pending in 24 h", "pending", None),
+    ("rss_skipped", "RSS skipped in 24 h", "skipped", None),
+    ("rss_failed", "RSS failed in 24 h", "failed", None),
+    ("rss_unconfirmed", "RSS unconfirmed in 24 h", "unconfirmed", None),
     ("alert_type", "Latest open alert", "type", None),
     ("acknowledged", "Latest alert acknowledged", "acknowledged", None),
 )
@@ -45,16 +55,40 @@ SERVICE = (
 def readings(snapshot):
     """Project only known fields. Missing keys mean unavailable, null values unknown."""
     services, summary, extra = snapshot
-    root = dict(summary)
+    # Optional readings must come from their own authorized endpoint.
+    root = {field: summary[field] for field in (
+        "online", "enabled", "queue", "queuePartial", "alerts", "openIncidents",
+        "rss", "freshness", "updatedAt"
+    ) if field in summary}
     if "health" in extra:
         root["healthy"] = extra["health"].get("healthy")
     if "alerts" in extra:
         alerts = extra["alerts"]
         latest = (alerts.get("items") or [{}])[0]
-        root.update(unacknowledged=alerts.get("unacknowledged"),
+        # The existing unacknowledged entity already has the shared attention semantics.
+        root.update(unacknowledged=alerts.get("needsAttention", alerts.get("unacknowledged")),
                     type=latest.get("type"), acknowledged=latest.get("acknowledged"))
+        for key, field in (("acknowledged", "acknowledgedCount"), ("snoozed", "snoozed")):
+            count = alerts.get(key)
+            if type(count) is int and count >= 0:
+                root[field] = count
+    scheduling = extra.get("scheduling", {})
+    state = scheduling.get("schedulerHealth")
+    if state in ("Healthy", "Degraded", "Unknown", "Off", "Dry Run", "Recovery"):
+        root["schedulerHealth"] = state
+    day = scheduling.get("reliability24h")
+    if isinstance(day, dict):
+        for key in ("due", "completed", "pending", "skipped", "failed", "unconfirmed"):
+            count = day.get(key)
+            if type(count) is int and count >= 0:
+                root[key] = count
+        percent = day.get("confirmedPercent")
+        if root.get("due") == 0:
+            root["confirmedPercent"] = None
+        elif root.get("due") and type(percent) in (float, int) and 0 <= percent <= 100:
+            root["confirmedPercent"] = percent
     result = {0:root}
-    schedule = {row["service"]:row for row in extra.get("scheduling",{}).get("items",[])}
+    schedule = {row["service"]:row for row in scheduling.get("items", [])}
     for sid, row in services.items():
         fields = {**row, **schedule.get(sid,{})}
         if row.get("kind") not in {"Sonarr","Radarr","Whisparr"}:

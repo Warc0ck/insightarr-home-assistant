@@ -2,6 +2,12 @@
 
 The Home Assistant integration follows its own version numbers. See the [installation and update guide](README.md) for compatibility and upgrade steps.
 
+## 0.9.2
+
+- Show shared attention first on Alerts. Distinguish acknowledged incidents, notification pauses and the acknowledgement of the latest open alert.
+- Separate current RSS scheduling from 24-hour results on System. Keep the original combined sensor for automations and older servers. Label service checks as source health.
+- Add ten optional sensors with Insightarr 0.9.3. Keep existing entities, dashboard bindings, key profiles and the Home Assistant 2026.12.3 minimum.
+
 ## 0.9.1
 
 - Preselect only a single compatible device. Explain missing readings and permissions before saving. Keep existing selections and allow visible unavailable devices with a warning.

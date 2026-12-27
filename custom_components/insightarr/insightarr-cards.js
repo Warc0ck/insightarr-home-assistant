@@ -3,10 +3,11 @@ const recorderHelp = "Allow time for Recorder to collect samples. Current speeds
 const cards = [
   ["overview", "Overview", "Service coverage, queue and data freshness.",
     ["online", "enabled", "queue", "queue_partial", "freshness", "observed"]],
-  ["alerts", "Alerts", "Active alerts, open incidents and the latest open alert.",
-    ["alerts", "incidents", "unacknowledged", "alert_type", "acknowledged"]],
-  ["system", "System", "RSS health, worker status and the latest observation.",
-    ["rss", "healthy", "freshness", "observed"]],
+  ["alerts", "Alerts", "Shared attention, acknowledgements, notification pauses and open incidents.",
+    ["alerts", "unacknowledged", "acknowledged_count", "incidents", "snoozed", "alert_type", "acknowledged"]],
+  ["system", "System", "RSS scheduler now, confirmed starts over 24 hours and worker health.",
+    ["rss", "scheduler", "healthy", "freshness", "observed", "rss_confirmed", "rss_completed",
+      "rss_due", "rss_pending", "rss_unconfirmed", "rss_failed", "rss_skipped"]],
   ["service", "Service", "Connection and available checks for one service.",
     ["connection", "name", "health", "queue"]],
   ["rss", "RSS schedule", "Planned and simulated starts, results and fallback for one manager.",
@@ -22,10 +23,14 @@ const cards = [
 const labels = {
   online: "Online services", enabled: "Enabled services", queue: "Queue",
   queue_partial: "Incomplete queue", freshness: "Data freshness", observed: "Last check",
-  alerts: "Active alerts", incidents: "Open incidents", unacknowledged: "Unacknowledged",
-  alert_type: "Latest alert", acknowledged: "Alert acknowledged",
-  rss: "RSS health", healthy: "Workers healthy", connection: "Connection",
-  name: "Configured name", health: "Health", rss_mode: "RSS mode", timer: "Native timer",
+  alerts: "Active alerts", incidents: "Open incidents", unacknowledged: "Needs attention",
+  acknowledged_count: "Acknowledged", snoozed: "Snoozed", alert_type: "Latest open alert",
+  acknowledged: "Latest acknowledged", rss: "RSS combined", scheduler: "RSS scheduler now",
+  rss_confirmed: "Confirmed · 24 h", rss_completed: "Completed · 24 h", rss_due: "Due · 24 h",
+  rss_pending: "Pending · 24 h", rss_unconfirmed: "Unconfirmed · 24 h",
+  rss_failed: "Failed · 24 h", rss_skipped: "Skipped · 24 h",
+  healthy: "Workers healthy", connection: "Connection",
+  name: "Configured name", health: "Source health", rss_mode: "RSS mode", timer: "Native timer",
   next: "Next planned start", simulation: "Next simulation", result: "Last result",
   duration: "Last duration", fallback: "Fallback due", download: "Download",
   upload: "Upload", playing: "Active sessions",
@@ -35,7 +40,7 @@ const labels = {
 const requirements = {
   overview: "an Insightarr server with Status summary",
   alerts: "an Insightarr server with Status summary. Alerts adds the latest alert and its acknowledgement",
-  system: "an Insightarr server with Status summary. Health check adds worker health",
+  system: "an Insightarr server with Status summary. Scheduler status adds current and 24-hour readings. Health check adds worker health",
   service: "a service covered by Service status",
   rss: "Radarr, Sonarr or Whisparr with Scheduler status (scheduling)",
   transfers: "qBittorrent with Transfer speeds and playback count (live)",
@@ -74,11 +79,18 @@ function devices(hass, fields, selected) {
     if (selected !== undefined && selected !== id) continue;
     // The first field identifies the target device, e.g. a server or a manager.
     if (!hass.states[sensors.get(fields[0])]) continue;
-    const rows = fields.filter(key => hass.states[sensors.get(key)])
+    // Keep the original primary entities for device selection and older servers.
+    // Once detailed readings exist, avoid presenting a combined count or status as current.
+    const visible = fields.filter(key => hass.states[sensors.get(key)]);
+    const detail = fields[0] === "alerts" ? "unacknowledged" : fields[0] === "rss" ? "scheduler" : null;
+    const detailed = detail && visible.includes(detail) &&
+      !["unknown", "unavailable"].includes(hass.states[sensors.get(detail)].state);
+    const rows = visible.slice(detailed ? 1 : 0)
       .map(key => ({ entity: sensors.get(key), name: labels[key] }));
     const device = hass.devices?.[id];
     const name = device?.name_by_user || device?.name || rows[0].entity;
-    matches.push({ id, name, rows, unavailable: hass.states[rows[0].entity].state === "unavailable" });
+    const primary = sensors.get(fields[0]);
+    matches.push({ id, name, rows, primary, unavailable: hass.states[primary].state === "unavailable" });
   }
   return matches.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
@@ -304,7 +316,7 @@ for (const [slug, title, description, fields] of cards) {
     documentationURL: "https://github.com/Warc0ck/insightarr-home-assistant#dashboard-cards",
     getEntitySuggestion(hass, entityId) {
       const device = devices(hass, fields).find(item =>
-        item.rows.some(row => row.entity === entityId));
+        item.primary === entityId || item.rows.some(row => row.entity === entityId));
       if (!device) return null;
       return { config: { type: "custom:" + type, device_id: device.id } };
     },

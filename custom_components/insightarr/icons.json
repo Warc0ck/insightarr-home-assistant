@@ -176,6 +176,44 @@
       },
       "fallback": {
         "default": "mdi:timer-lock-outline"
+      },
+      "scheduler": {
+        "default": "mdi:rss",
+        "state": {
+          "Off": "mdi:rss-off",
+          "Healthy": "mdi:rss-box",
+          "Degraded": "mdi:sync-alert",
+          "Dry Run": "mdi:flask-outline",
+          "Recovery": "mdi:backup-restore",
+          "Unknown": "mdi:help-circle-outline"
+        }
+      },
+      "acknowledged_count": {
+        "default": "mdi:check-circle-outline"
+      },
+      "snoozed": {
+        "default": "mdi:bell-sleep-outline"
+      },
+      "rss_confirmed": {
+        "default": "mdi:percent"
+      },
+      "rss_due": {
+        "default": "mdi:calendar-clock"
+      },
+      "rss_completed": {
+        "default": "mdi:check-all"
+      },
+      "rss_pending": {
+        "default": "mdi:clock-outline"
+      },
+      "rss_skipped": {
+        "default": "mdi:skip-next"
+      },
+      "rss_failed": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "rss_unconfirmed": {
+        "default": "mdi:help-circle-outline"
       }
     }
   }

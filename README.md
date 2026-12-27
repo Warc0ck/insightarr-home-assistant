@@ -38,7 +38,7 @@ Before migrating, updating, rotating a key or removing the integration, make a p
 
 ## Updating the integration
 
-Client **0.9.1** improves device selection, transfer history and recovery guidance. It keeps the sensor IDs, units, state values and existing card bindings from 0.9.0. See the [changelog](CHANGELOG.md).
+Client **0.9.2** separates shared alert acknowledgement, current scheduling and 24-hour results. Update the server to Insightarr **0.9.3** for all new readings. The client keeps the existing sensor IDs, units, state meanings and device selections. Existing cards update when the new frontend module loads. See the [changelog](CHANGELOG.md).
 
 1. [Back up before changes](#back-up-before-changes). Keep your existing entry and key.
 2. For Marketplace, open **Settings → Marketplace → Installed → Insightarr** and choose **Update**. For a manual installation, stop Home Assistant and replace only the integration directory with the matching version.
@@ -59,6 +59,14 @@ The server shows service counts, queue size and completeness, alerts, open incid
 - New authorized instances appear automatically. An optional sensor that was never discovered can be absent. Previously registered sensors may remain unavailable after access narrows. Renaming a device or replacing the key keeps its identity. A replacement service gets a different ID.
 - Icons follow the reported state. For example, an alert bell changes when the count rises above zero. Clear a manual entity icon override to use the integration default.
 
+### Reading the alerts and RSS cards
+
+- **Needs attention** uses the existing `sensor.insightarr_unacknowledged` count. **Open incidents** includes acknowledged issues. **Acknowledged** counts shared acknowledgements. **Snoozed** counts paused deliveries and can overlap either group. A dismissal in Insightarr belongs to one user and does not change these sensors. The latest open alert can already be acknowledged. If detailed readings are missing, the card can show the original **Active alerts** count.
+- **Source health** is the service's own check. An online service can report **Warning** even with zero alerts needing attention. In Insightarr, go to **Monitoring → the service → Health → Details** to see the affected check and recommended action.
+- **RSS scheduler now** uses `sensor.insightarr_scheduler`. With **Home Assistant Extended**, the System card separates current scheduling from the last 24 hours. **Confirmed** is the percentage of due starts with confirmed completion. Blackouts are excluded. Pending starts can still complete. An unconfirmed result lacks sufficient evidence. With no due starts the percentage is unknown. Use **RSS schedule** for each manager's native timer and last result.
+- **RSS combined** uses the unchanged `sensor.insightarr_rss` when the detailed reading is unavailable, including with a basic key or an older server. A single unconfirmed run can keep this combined reading **Degraded** for 24 hours while current scheduling is **Healthy**. Existing automations keep the combined signal until you explicitly switch them.
+- New optional sensors are discovered only when data is available. If permission is removed or an endpoint fails, previously discovered sensors can become unavailable. Review Recorder exclusions before upgrading. No new sensor contains raw alert messages, names or download titles.
+
 ## Dashboard cards
 
 1. Open an editable dashboard. On a narrow screen, open **Open dashboard menu** (⋮) first. Choose **Edit dashboard → Add card → By card**.
@@ -68,8 +76,8 @@ The server shows service counts, queue size and completeness, alerts, open incid
 | Search result | Device and readings |
 | --- | --- |
 | Insightarr Overview | Server · online and enabled services, queue completeness and freshness |
-| Insightarr Alerts | Server · counts and open incidents, plus latest details with Alerts |
-| Insightarr System | Server · RSS health and last observation, plus worker health with Health check |
+| Insightarr Alerts | Server · shared attention, acknowledgements, open incidents, notification pauses and latest alert with Alerts |
+| Insightarr System | Server · current scheduler and 24-hour results with Scheduler status, combined RSS fallback and worker health with Health check |
 | Insightarr Service | One service · connection, optional name, health and queue where available |
 | Insightarr RSS schedule | Radarr, Sonarr or Whisparr · Scheduler status for mode, timer, starts, result, duration and fallback |
 | Insightarr Transfers | qBittorrent · live download and upload speeds |
@@ -86,7 +94,7 @@ The server shows service counts, queue size and completeness, alerts, open incid
 
 ## Optional YAML dashboard and automation
 
-The [Sections dashboard](examples/dashboard.yaml) assumes **Home Assistant Extended**, two Sonarr instances (1 and 2), qBittorrent (3) and Jellyfin (4). In an empty dashboard, open the raw configuration editor and paste the file. JSON syntax is valid YAML. Adjust entity IDs to match local renames. The example uses native cards. Its native history graph can show current speeds in the legend even when Recorder has no samples.
+The [Sections dashboard](examples/dashboard.yaml) assumes **Home Assistant Extended**, two Sonarr instances (1 and 2), qBittorrent (3) and Jellyfin (4). In an empty dashboard, open the raw configuration editor and paste the file. JSON syntax is valid YAML. Adjust entity IDs to match local renames. The example uses native cards and keeps the original combined readings for older servers. Choose the searchable Insightarr cards above for the separate current and historical rows. Its native history graph can show current speeds in the legend even when Recorder has no samples.
 
 For different services, copy [generate.py](examples/generate.py) into a new empty directory on a workstation. Run this command there with Python 3. Replace the numeric IDs and case-sensitive service types with your own. For the basic **Home Assistant** profile, add `--basic` after `generate.py`.
 

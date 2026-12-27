@@ -224,3 +224,45 @@ test("detached cards stop history checks and recheck when reconnected", async ()
     assert.equal(card.shadowRoot.children.length, 0);
   }
 });
+
+test("attention and current scheduling lead without replacing legacy devices", async () => {
+  const hass = fixture();
+  for (const [slug, keys, expected, fallback] of [
+    ["alerts", ["alerts", "incidents", "unacknowledged", "acknowledged_count", "snoozed", "acknowledged"],
+      ["Needs attention", "Acknowledged", "Open incidents", "Snoozed", "Latest acknowledged"], "Active alerts"],
+    ["system", ["rss", "scheduler", "rss_due", "rss_pending", "rss_confirmed", "rss_unconfirmed"],
+      ["RSS scheduler now", "Confirmed · 24 h", "Due · 24 h", "Pending · 24 h", "Unconfirmed · 24 h"], "RSS combined"],
+  ]) {
+    const type = "insightarr-" + slug;
+    const Card = registry.get(type);
+    const card = new Card();
+    const entities = {};
+    for (const key of keys) {
+      const entity = "sensor.custom_" + key;
+      entities[entity] = { entity_id: entity, platform: "insightarr", translation_key: key, device_id: "server" };
+      hass.states[entity] = {state: "0"};
+    }
+    const primary = Object.keys(entities)[0];
+    hass.entities = { ...entities };
+    card.setConfig({device_id:"server"});
+    card.hass = hass;
+    await Promise.resolve();
+    assert.deepEqual(card.child.config.entities.map(row => row.name), expected);
+    const suggestion = customCards.find(c => c.type === type).getEntitySuggestion;
+    assert.equal(suggestion(hass, primary).config.device_id, "server");
+    const detail = slug === "alerts" ? "unacknowledged" : "scheduler";
+    for (const state of ["unavailable", "unknown", "0"]) {
+      hass.states["sensor.custom_" + detail] = {state};
+      card.hass = hass;
+      await Promise.resolve();
+      assert.deepEqual(card.child.config.entities.map(row => row.name),
+        state === "0" ? expected : [fallback, ...expected]);
+    }
+    hass.entities = { [primary]: entities[primary] };
+    card.hass = hass;
+    await Promise.resolve();
+    assert.deepEqual(card.child.config.entities.map(row => row.name), [fallback]);
+    hass.entities = { ...entities, [primary]: {...entities[primary], hidden:true} };
+    assert.equal(suggestion(hass, primary), null);
+  }
+});
