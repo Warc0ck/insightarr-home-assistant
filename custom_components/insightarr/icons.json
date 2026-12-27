@@ -1,0 +1,182 @@
+{
+  "entity": {
+    "sensor": {
+      "online": {
+        "default": "mdi:server-network",
+        "range": {
+          "0": "mdi:server-network-off",
+          "1": "mdi:lan-check"
+        }
+      },
+      "enabled": {
+        "default": "mdi:server"
+      },
+      "queue": {
+        "default": "mdi:playlist-play",
+        "range": {
+          "0": "mdi:playlist-check",
+          "1": "mdi:format-list-numbered"
+        }
+      },
+      "queue_partial": {
+        "default": "mdi:list-status",
+        "state": {
+          "True": "mdi:playlist-remove",
+          "False": "mdi:playlist-check"
+        }
+      },
+      "alerts": {
+        "default": "mdi:bell-outline",
+        "range": {
+          "0": "mdi:bell-check-outline",
+          "1": "mdi:bell-alert"
+        }
+      },
+      "incidents": {
+        "default": "mdi:clipboard-text-outline",
+        "range": {
+          "0": "mdi:clipboard-check-outline",
+          "1": "mdi:clipboard-alert"
+        }
+      },
+      "rss": {
+        "default": "mdi:rss",
+        "state": {
+          "Off": "mdi:rss-off",
+          "Healthy": "mdi:rss-box",
+          "Degraded": "mdi:sync-alert",
+          "Dry Run": "mdi:flask-outline",
+          "Recovery": "mdi:backup-restore",
+          "Unknown": "mdi:help-circle-outline"
+        }
+      },
+      "freshness": {
+        "default": "mdi:database-clock-outline",
+        "state": {
+          "Fresh": "mdi:database-check",
+          "Stale": "mdi:database-clock",
+          "Partial": "mdi:database-alert",
+          "Missing": "mdi:database-off"
+        }
+      },
+      "observed": {
+        "default": "mdi:clock-check-outline"
+      },
+      "healthy": {
+        "default": "mdi:cog-outline",
+        "state": {
+          "True": "mdi:cog-sync",
+          "False": "mdi:cog-off"
+        }
+      },
+      "unacknowledged": {
+        "default": "mdi:bell-badge-outline",
+        "range": {
+          "0": "mdi:bell-check",
+          "1": "mdi:bell-ring"
+        }
+      },
+      "alert_type": {
+        "default": "mdi:alert-circle-outline",
+        "state": {
+          "Stalled download": "mdi:download-off",
+          "Service unavailable": "mdi:server-off",
+          "Task failed": "mdi:alert-octagon",
+          "RSS sync overdue": "mdi:clock-alert",
+          "Queue warning": "mdi:playlist-remove",
+          "Service health": "mdi:heart-pulse",
+          "Unstable connection": "mdi:lan-pending",
+          "Performance anomaly": "mdi:chart-line",
+          "Byparr timeouts": "mdi:timer-alert"
+        }
+      },
+      "acknowledged": {
+        "default": "mdi:check-circle-outline",
+        "state": {
+          "True": "mdi:check-circle",
+          "False": "mdi:alert-circle"
+        }
+      },
+      "connection": {
+        "default": "mdi:lan",
+        "state": {
+          "Online": "mdi:lan-connect",
+          "Offline": "mdi:lan-disconnect",
+          "Partial": "mdi:lan-pending",
+          "Stale": "mdi:clock-alert-outline",
+          "Missing": "mdi:help-network-outline"
+        }
+      },
+      "health": {
+        "default": "mdi:heart-outline",
+        "state": {
+          "Healthy": "mdi:heart-pulse",
+          "Warning": "mdi:heart-flash",
+          "Error": "mdi:heart-broken"
+        }
+      },
+      "name": {
+        "default": "mdi:tag-text-outline"
+      },
+      "download": {
+        "default": "mdi:download-network"
+      },
+      "upload": {
+        "default": "mdi:upload-network"
+      },
+      "playing": {
+        "default": "mdi:play-circle-outline",
+        "range": {
+          "0": "mdi:stop-circle-outline",
+          "1": "mdi:play-circle"
+        }
+      },
+      "rss_mode": {
+        "default": "mdi:rss",
+        "state": {
+          "Off": "mdi:rss-off",
+          "Dry Run": "mdi:flask-outline",
+          "Managed": "mdi:calendar-sync",
+          "Recovery": "mdi:backup-restore"
+        }
+      },
+      "timer": {
+        "default": "mdi:timer-outline",
+        "state": {
+          "Verified": "mdi:timer-check",
+          "Restored": "mdi:timer-refresh",
+          "Pending": "mdi:timer-sand",
+          "Unavailable": "mdi:timer-off",
+          "Mismatch": "mdi:timer-alert",
+          "Service changed": "mdi:timer-cog",
+          "Stale": "mdi:timer-sand-empty",
+          "Observed": "mdi:timer-marker"
+        }
+      },
+      "next": {
+        "default": "mdi:calendar-clock"
+      },
+      "simulation": {
+        "default": "mdi:flask-outline"
+      },
+      "result": {
+        "default": "mdi:timeline-text-outline",
+        "state": {
+          "Completed": "mdi:timeline-check",
+          "Failed": "mdi:timeline-alert",
+          "Running": "mdi:progress-clock",
+          "Accepted": "mdi:progress-check",
+          "Skipped": "mdi:skip-next",
+          "Pending": "mdi:timeline-clock",
+          "Unconfirmed": "mdi:timeline-question"
+        }
+      },
+      "duration": {
+        "default": "mdi:timer-sand"
+      },
+      "fallback": {
+        "default": "mdi:timer-lock-outline"
+      }
+    }
+  }
+}

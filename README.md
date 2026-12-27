@@ -13,6 +13,12 @@ GitHub mirrors the integration from Gitea. Use the GitHub repository below for M
 3. In Insightarr, go to **Settings → API Access → Add API Key**. Select **Home Assistant** for status, services and alerts. Choose **Home Assistant Extended** to add live transfer speeds, active playback counts, worker health and scheduling. Select specific services or allow future services. Save and copy the key once.
 4. In Home Assistant, choose **Settings → Devices & services → Add integration → Insightarr**. Enter the final HTTPS base URL (including a base path if needed) and the key without the Bearer prefix. Check the discovered devices. Duplicate installations are rejected.
 
+## Updating from integration 0.8.2
+
+Client **0.8.3** adds sensor icons. It works with Insightarr server **0.8.2**. Install the integration update under **Settings → Updates**, restart Home Assistant and reload the dashboard. Keep the existing entry and API key. Entity IDs, units and state values stay the same.
+
+Icons follow the reported state. For example, an alert bell changes when the count rises above zero, and a checked database changes to a clock when readings become stale. The state text remains visible. If an entity still shows a manually selected icon, clear its icon override to use the integration default.
+
 ## What appears
 
 The server device shows service counts, queue size and completeness, active alerts, open incidents, data freshness and RSS health. With the optional permissions it also shows the worker heartbeat, unacknowledged count and latest open alert. Service devices are identified by type and numeric ID. **Configured service names** is an additional opt-in permission and exposes a separate name sensor. You can rename devices locally.

@@ -94,6 +94,7 @@ class Reading(CoordinatorEntity, SensorEntity):
     def __init__(self, coordinator, installation, sid, spec, values):
         super().__init__(coordinator)
         slug, self._attr_name, self._field, unit = spec
+        self._attr_translation_key = slug
         self._values = values
         self._sid = sid
         self._attr_unique_id = f"{installation}:{sid}:{slug}"
